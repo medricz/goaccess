@@ -77,6 +77,9 @@ static const GEnum LOGTYPE[] = {
   {"TRAEFIKCLF"     , TRAEFIKCLF}     ,
 };
 
+/* Precedes the epoch time when Squid logs through syslog */
+#define SQUID_SYSLOG "%^ %^ %^ %v %^: "
+
 static const GPreConfLog logs = {
   "%h %^[%d:%t %^] \"%r\" %s %b \"%R\" \"%u\"",                 /* NCSA */
   "%v %h %^[%d:%t %^] \"%r\" %s %b \"%R\" \"%u\"",             /* NCSA + VHost */
@@ -90,7 +93,7 @@ static const GPreConfLog logs = {
   "\\t%^\\t%C\\t%^\\t%^\\t%^\\t%^\\t%T\\t%^\\t%K\\t%k\\t%^\\t%H\\t%^",
   "\"%x\",\"%h\",%^,%^,\"%m\",\"%U\",\"%s\",%^,\"%b\",\"%D\",%^,\"%R\",\"%u\"", /* Cloud Storage */
   "%^ %dT%t.%^ %^ %h:%^ %^ %^ %T %^ %s %^ %^ %b \"%r\" \"%u\" %k %K %^ \"%^\" \"%v\"",    /* AWS Elastic Load Balancing */
-  "%^ %^ %^ %v %^: %x.%^ %~%L %h %^/%s %b %m %U",               /* Squid Native */
+  SQUID_SYSLOG "%x.%^ %~%L %h %^/%s %b %m %U %^",               /* Squid Native */
   "%^ %v [%d:%t %^] %h %^\"%r\" %s %^ %b %^ %L %^ \"%R\" \"%u\"", /* Amazon S3 */
 
   /* Caddy JSON */
@@ -426,6 +429,22 @@ get_selected_format_idx (void) {
     return TRAEFIKCLF;
   else
     return (size_t) -1;
+}
+
+/* Get the log format for the given line. The Squid preset starts with the syslog
+ * prefix "Dec 31 12:00:00 host squid[1]: ". A prefix with an ISO date has two
+ * fields less, and Squid's own access.log starts with the epoch time.
+ *
+ * On success, the log format to parse the line with is returned. */
+const char *
+get_line_log_format (const char *line) {
+  if (strspn (line, "0123456789-") != 10 || strcmp (conf.log_format, logs.squid) != 0)
+    return conf.log_format;
+  if (line[10] == '.')
+    return conf.log_format + strlen (SQUID_SYSLOG);
+  if (line[10] == 'T')
+    return conf.log_format + strlen ("%^ %^ ");
+  return conf.log_format;
 }
 
 /* Determine the selected log format from the config file or command line
