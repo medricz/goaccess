@@ -347,6 +347,8 @@ parse_conf_file (int *argc, char ***argv) {
       append_to_argv (&nargc, &nargv, xstrdup (val));
   }
 
+  conf.conf_argc = nargc;
+
   /* give priority to command line arguments */
   for (i = 1; i < *argc; i++)
     append_to_argv (&nargc, &nargv, xstrdup ((char *) (*argv)[i]));

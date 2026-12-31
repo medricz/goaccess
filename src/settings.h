@@ -213,6 +213,7 @@ typedef struct GConf_
   int restore;                      /* reload data from db-path */
   int skip_term_resolver;           /* no terminal resolver */
   int is_json_log_format;           /* is a json log format */
+  int conf_argc;                    /* number of arguments read from the config file */
   uint32_t keep_last;               /* number of days to keep in storage */
   int compare_window;               /* runtime selection, bounded by the startup limit */
   int compare_max_window;           /* command-line history limit; zero disables tracking */

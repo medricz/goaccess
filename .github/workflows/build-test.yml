@@ -165,6 +165,13 @@ jobs:
           jq -e '[.hosts.data[] | [.data, .hits.count, .visitors.count]] | sort ==
             [["::ffff:192.0.0.0", 2, 1], ["::ffff:198.51.0.0", 1, 1]]' "${output_dir}/resumed.json"
 
+      - name: Run a datetime format with a date and time format in the config file
+        run: |
+          printf '%s\n' '192.0.2.10 - - [01/Jul/2013:06:20:38 -0500] "GET / HTTP/1.1" 200 1 "-" "datetime-test"' > datetime.log
+          printf '%s\n' 'time-format %H:%M:%S' 'date-format %d/%b/%Y' > datetime.conf
+          ./goaccess datetime.log -p datetime.conf --log-format='%h %^[%x] "%r" %s %b "%R" "%u"' --datetime-format='%d/%b/%Y:%H:%M:%S %z' --tz=UTC -o ${output_dir}/datetime.json
+          jq -e '.general.valid_requests == 1 and .visit_time.data[0].data == "11"' ${output_dir}/datetime.json
+
       - name: Run default static files
         run: |
           printf '1.2.3.4 - - [01/Jul/2013:06:20:38 -0500] "GET /file%s HTTP/1.1" 200 1 "-" "static-test"\n' .css .js .svg .ttf .gz /page > static.log

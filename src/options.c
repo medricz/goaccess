@@ -67,6 +67,9 @@ static const char *short_options = "b:e:f:j:l:o:p:H:M:S:"
 #endif
   "acdhimqrsV";
 
+/* A --datetime-format from the command line, if a date or time format was set before */
+static const char *datetime_format = NULL;
+
 /* *INDENT-OFF* */
 static const struct option long_opts[] = {
   {"agent-list"           , no_argument       , 0 , 'a' } ,
@@ -764,6 +767,13 @@ add_asn (const char *opt, const char *value, uint32_t *list, int *len) {
 }
 #endif
 
+/* Use the same format for the date and the time. */
+static void
+set_datetime_format_str (const char *oarg) {
+  set_date_format_str (oarg);
+  set_time_format_str (oarg);
+}
+
 /* Parse command line long options. */
 static void
 parse_long_opt (const char *name, const char *oarg) {
@@ -774,9 +784,11 @@ parse_long_opt (const char *name, const char *oarg) {
    * ========================= */
 
   /* datetime format */
-  if (!strcmp ("datetime-format", name) && !conf.date_format && !conf.time_format) {
-    set_date_format_str (oarg);
-    set_time_format_str (oarg);
+  if (!strcmp ("datetime-format", name)) {
+    if (!conf.date_format && !conf.time_format)
+      set_datetime_format_str (oarg);
+    else if (optind > conf.conf_argc)
+      datetime_format = oarg;
   }
 
   /* log format */
@@ -784,12 +796,16 @@ parse_long_opt (const char *name, const char *oarg) {
     set_log_format_str (oarg);
 
   /* time format */
-  if (!strcmp ("time-format", name))
+  if (!strcmp ("time-format", name)) {
     set_time_format_str (oarg);
+    datetime_format = NULL;
+  }
 
   /* date format */
-  if (!strcmp ("date-format", name))
+  if (!strcmp ("date-format", name)) {
     set_date_format_str (oarg);
+    datetime_format = NULL;
+  }
 
   /* USER INTERFACE OPTIONS
    * ========================= */
@@ -1367,6 +1383,12 @@ read_option_args (int argc, char **argv) {
     else
       add_log_filename (argv[idx], identities);
   }
+
+  /* A custom log format with %x takes the datetime format, even if the config
+   * file sets a date or time format. */
+  if (datetime_format && conf.log_format && strstr (conf.log_format, "%x") &&
+      get_selected_format_idx () == (size_t) -1)
+    set_datetime_format_str (datetime_format);
 
   /* Final validation:
    * When using JWT verify mode, the ws-auth-url must be provided.
