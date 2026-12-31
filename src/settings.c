@@ -347,6 +347,8 @@ parse_conf_file (int *argc, char ***argv) {
       append_to_argv (&nargc, &nargv, xstrdup (val));
   }
 
+  conf.conf_argc = nargc;
+
   /* give priority to command line arguments */
   for (i = 1; i < *argc; i++)
     append_to_argv (&nargc, &nargv, xstrdup ((char *) (*argv)[i]));
@@ -368,7 +370,7 @@ parse_conf_file (int *argc, char ***argv) {
  *
  * On error, -1 is returned.
  * On success, the enumerated format is returned. */
-static int
+int
 get_log_format_item_enum (const char *str) {
   int ret;
   char *upstr;
