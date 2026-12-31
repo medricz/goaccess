@@ -213,6 +213,7 @@ typedef struct GConf_
   int restore;                      /* reload data from db-path */
   int skip_term_resolver;           /* no terminal resolver */
   int is_json_log_format;           /* is a json log format */
+  int conf_argc;                    /* number of arguments read from the config file */
   uint32_t keep_last;               /* number of days to keep in storage */
   int compare_window;               /* runtime selection, bounded by the startup limit */
   int compare_max_window;           /* command-line history limit; zero disables tracking */
@@ -259,6 +260,7 @@ char *get_selected_date_str (size_t idx);
 char *get_selected_format_str (size_t idx);
 char *get_selected_time_str (size_t idx);
 const char *verify_formats (void);
+int get_log_format_item_enum (const char *str);
 int is_json_log_format (const char *fmt);
 int parse_json_string (void *userdata, const char *str, int (*cb) (void *, char *, char *));
 size_t get_selected_format_idx (void);
