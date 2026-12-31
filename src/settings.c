@@ -77,6 +77,9 @@ static const GEnum LOGTYPE[] = {
   {"TRAEFIKCLF"     , TRAEFIKCLF}     ,
 };
 
+/* Squid's own access.log, without a syslog prefix */
+#define SQUID_NATIVE "%x.%^ %~%L %h %^/%s %b %m %U %^"
+
 static const GPreConfLog logs = {
   "%h %^[%d:%t %^] \"%r\" %s %b \"%R\" \"%u\"",                 /* NCSA */
   "%v %h %^[%d:%t %^] \"%r\" %s %b \"%R\" \"%u\"",             /* NCSA + VHost */
@@ -426,6 +429,27 @@ get_selected_format_idx (void) {
     return TRAEFIKCLF;
   else
     return (size_t) -1;
+}
+
+/* Get the log format for the given line. The Squid preset expects a syslog prefix
+ * such as "Dec 31 12:00:00 host squid[1]: ". Squid's own access.log has none and
+ * starts with the epoch and elapsed times. A prefix with an ISO date is two
+ * fields shorter.
+ *
+ * On success, the log format to parse the line with is returned. */
+const char *
+get_line_log_format (const char *line) {
+  int n = 0;
+
+  if (strcmp (conf.log_format, logs.squid) != 0)
+    return conf.log_format;
+
+  sscanf (line, "%*10d.%*d %*d%n", &n);
+  if (n > 0)
+    return SQUID_NATIVE;
+
+  sscanf (line, "%*4d-%*2d-%*2dT%*s %*s %*s %*10d.%*d %*d%n", &n);
+  return n > 0 ? "%^ %v %^: " SQUID_NATIVE : conf.log_format;
 }
 
 /* Determine the selected log format from the config file or command line
