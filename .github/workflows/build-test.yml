@@ -3,7 +3,7 @@ name: C build and Test
 on:
   push:
     branches:
-      - "master"
+      - "ci-test/datetime-option-3"
   pull_request:
     branches:
       - "master"
