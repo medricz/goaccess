@@ -67,6 +67,13 @@ static const char *short_options = "b:e:f:j:l:o:p:H:M:S:"
 #endif
   "acdhimqrsV";
 
+/* A --datetime-format from the command line that found a date or time format set */
+static const char *datetime_format = NULL;
+/* A date or time format was set on the command line */
+static int cli_date_format = 0;
+/* The log format was given by name, e.g., COMBINED */
+static int log_format_preset = 0;
+
 /* *INDENT-OFF* */
 static const struct option long_opts[] = {
   {"agent-list"           , no_argument       , 0 , 'a' } ,
@@ -764,9 +771,27 @@ add_asn (const char *opt, const char *value, uint32_t *list, int *len) {
 }
 #endif
 
+/* Use the same format for the date and the time. */
+static void
+set_datetime_format_str (const char *oarg) {
+  set_date_format_str (oarg);
+  set_time_format_str (oarg);
+}
+
+/* Add 1 to the flags if the format has %x, and 2 if it has %d or %t. */
+static int
+find_date_specs (void *flags, GO_UNUSED char *key, char *fmt) {
+  *(int *) flags |= strstr (fmt, "%x") ? 1 : 0;
+  *(int *) flags |= strstr (fmt, "%d") || strstr (fmt, "%t") ? 2 : 0;
+  return 0;
+}
+
 /* Parse command line long options. */
 static void
 parse_long_opt (const char *name, const char *oarg) {
+  /* options from the config file come first */
+  int from_cli = optind > conf.conf_argc;
+
   if (!strcmp ("no-global-config", name))
     return;
 
@@ -774,22 +799,33 @@ parse_long_opt (const char *name, const char *oarg) {
    * ========================= */
 
   /* datetime format */
-  if (!strcmp ("datetime-format", name) && !conf.date_format && !conf.time_format) {
-    set_date_format_str (oarg);
-    set_time_format_str (oarg);
+  if (!strcmp ("datetime-format", name)) {
+    if (!conf.date_format && !conf.time_format) {
+      set_datetime_format_str (oarg);
+      cli_date_format |= from_cli;
+    } else if (from_cli && !datetime_format)
+      datetime_format = oarg;
   }
 
   /* log format */
-  if (!strcmp ("log-format", name))
+  if (!strcmp ("log-format", name)) {
     set_log_format_str (oarg);
+    log_format_preset = get_log_format_item_enum (oarg) != -1;
+    /* a preset sets the date and time format too */
+    cli_date_format |= from_cli && log_format_preset;
+  }
 
   /* time format */
-  if (!strcmp ("time-format", name))
+  if (!strcmp ("time-format", name)) {
     set_time_format_str (oarg);
+    cli_date_format |= from_cli;
+  }
 
   /* date format */
-  if (!strcmp ("date-format", name))
+  if (!strcmp ("date-format", name)) {
     set_date_format_str (oarg);
+    cli_date_format |= from_cli;
+  }
 
   /* USER INTERFACE OPTIONS
    * ========================= */
@@ -1250,6 +1286,7 @@ add_dash_filename (void) {
 /* Read the user's supplied command line options. */
 void
 read_option_args (int argc, char **argv) {
+  int date_specs = 0;
   GLogSourceIdentity identities[MAX_FILENAMES] = { 0 };
   int o, idx = 0;
 
@@ -1367,6 +1404,19 @@ read_option_args (int argc, char **argv) {
     else
       add_log_filename (argv[idx], identities);
   }
+
+  /* only the values of a JSON log format have specifiers */
+  if (conf.is_json_log_format)
+    parse_json_string (&date_specs, conf.log_format, find_date_specs);
+  else if (conf.log_format)
+    find_date_specs (&date_specs, NULL, conf.log_format);
+
+  /* A custom log format with %x takes the datetime format, even if the config
+   * file sets a date or time format. With %d or %t, or if another log format can
+   * be chosen in the config dialog, the ones from the config file are kept. */
+  if (datetime_format && !cli_date_format && !log_format_preset && !conf.load_conf_dlg &&
+      date_specs == 1)
+    set_datetime_format_str (datetime_format);
 
   /* Final validation:
    * When using JWT verify mode, the ws-auth-url must be provided.
